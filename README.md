@@ -25,8 +25,6 @@
 
 ## 3. System Parameters and Rate Card
 
-![CloudWise Architecture](docs/architecture.png)
-
 All system parameters and pricing assumptions are centralised in `shared/config.js`.
 
 ### System parameters
