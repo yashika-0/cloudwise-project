@@ -324,7 +324,7 @@ The API returns JSON error messages with appropriate HTTP status codes.
 - **Live application:** https://cloudwise-project.vercel.app/
 - **Health check:** https://cloudwise-project.vercel.app/health
 - **GitHub repository:** https://github.com/yashika-0/cloudwise-project
-- **Demo video:** Add the unlisted YouTube or Google Drive link here.
+- **Demo video:** https://drive.google.com/file/d/1bOc0nvQkLbk8kafxaJJmcc_CpPcwVFuT/view?usp=drivesdk
 
 ## 10. Declaration and AI Usage
 
