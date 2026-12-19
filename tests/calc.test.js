@@ -117,6 +117,7 @@ test('POST /api/estimate returns the full breakdown', () => {
   assert.equal(out.status, 200)
   assert.ok(out.body.options.onDemandIaas)
   assert.equal(out.body.elasticity.hours.length, 24)
+  assert.ok(out.body.breakEven.users.comparisons.length === 4 && out.body.breakEven.onPrem.series.length === 37)
   assert.ok(out.body.recommendation.serviceModel)
 })
 
