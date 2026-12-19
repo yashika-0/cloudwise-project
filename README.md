@@ -1,102 +1,223 @@
 ﻿# CloudWise
 
-## 1. Project overview
+**Cloud cost estimation, deployment recommendations and elasticity simulation.**
+
+## 1. Project Overview
 
 - **Project:** CloudWise
-- **Name and roll number:** Yashika Singh, 2500321540226
-- **Problem chosen:** 2, CloudWise (Cloud Hackathon 2026, Fundamental Cloud Computing 25VA302)
-- **Summary (15 words or fewer):** Recommends cloud service and deployment models, compares monthly costs, simulates elastic scaling.
+- **Student:** Yashika Singh
+- **Roll Number:** 2500321540226
+- **Problem Chosen:** Problem 2 — CloudWise
+- **Hackathon:** Cloud Hackathon 2026 — Fundamental Cloud Computing (25VA302)
+- **Summary:** Recommends cloud models, compares infrastructure costs, and simulates elastic scaling.
 
-## 2. System parameters
+## 2. Key Features
 
-All system parameters and every ABES Cloud rate card price live in one file: **`shared/config.js`**.
+- Recommends suitable cloud service and deployment models based on workload requirements.
+- Compares monthly costs across five models: On-demand IaaS, Reserved IaaS, PaaS, SaaS and On-premise.
+- Simulates 24-hour workload patterns and elastic resource allocation.
+- Identifies SLA breach hours caused by scaling delays.
+- Calculates over-provisioning waste and potential cost savings.
+- Performs break-even analysis between SaaS and other models, and between on-premise and cloud options.
+- Saves and retrieves workload scenarios using a database.
+- Allows users to compare saved scenarios.
+- Exports detailed workload, cost, elasticity and break-even reports as PDF.
 
-| Parameter | Value |
-|---|---|
-| Target utilisation | 70% per instance (also used for on-premise servers) |
-| Minimum instances | 1, at every hour |
-| Scale-up delay | 1 hour |
-| Month | 720 hours (30 days) |
-
-Instances needed in an hour = `ceiling(requests per second / (capacity x 0.7))`, never below the minimum.
-Every rule and assumption is also written on the app's **How we decide** page.
-
-## 3. Technical architecture
+## 3. System Parameters and Rate Card
 
 ![CloudWise Architecture](docs/architecture.png)
 
-| Layer | Where it runs | Service model | Why |
+All system parameters and pricing assumptions are centralised in `shared/config.js`.
+
+### System parameters
+
+| Parameter | Value |
+|---|---|
+| Target utilisation | 70% per instance |
+| Minimum instances | 1 at every hour |
+| Scale-up delay | 1 hour |
+| Billing month | 720 hours (30 days) |
+| Reserved instance billing | All 720 hours |
+| Reserved IaaS discount | 40% |
+
+Instances required per hour:
+
+`ceil(requests per second / (instance capacity × 0.7))`
+
+The result is never lower than the minimum instance count.
+
+### ABES Cloud rate card
+
+| Resource | Capacity / Specification | Price |
+|---|---|---:|
+| Small VM | 2 vCPU, 4 GB RAM, 100 req/s | ₹4/hour |
+| Medium VM | 4 vCPU, 8 GB RAM, 200 req/s | ₹8/hour |
+| Large VM | 8 vCPU, 16 GB RAM, 400 req/s | ₹16/hour |
+| PaaS instance | 150 req/s | ₹6/hour |
+| SaaS | Per user | ₹150/user/month |
+| Storage | Per GB/month | ₹2 |
+| Data transfer out | Per GB | ₹5 |
+| On-premise server | Large VM equivalent | ₹2,40,000 upfront |
+| On-premise upkeep | Per server/month | ₹3,000 |
+
+On-premise hardware cost is amortised over 36 months for monthly cost comparison.
+
+All pricing calculations use the fictional ABES Cloud rate card and the assumptions implemented in the application. Every calculation rule is documented on the **How We Decide** page.
+
+## 4. Technical Architecture
+
+![CloudWise Architecture](docs/architecture.png)
+
+### Architecture components
+
+| Layer | Technology / Platform | Service Model | Purpose |
 |---|---|---|---|
-| Frontend (React + Vite, React Router, Recharts) | Vercel, static hosting + CDN | PaaS | We upload code; Vercel runs and scales it. No servers to manage. |
-| Backend (`api/*.js`) | Vercel serverless functions | PaaS (functions) | Pay-per-use, scales with requests, scales to zero. |
-| Database | Neon serverless PostgreSQL | PaaS (managed database) | Managed Postgres, no OS or backups to handle, scales to zero. |
-| Source code | GitHub (public repo) | SaaS | Hosted version control. |
+| Frontend | React 19, Vite, React Router, Recharts | PaaS hosting | User interface and workload visualisation |
+| Backend | Vercel Serverless Functions | PaaS | REST API and scenario operations |
+| Calculation engine | Shared JavaScript modules | Application code | Validation, pricing, scaling, recommendations and break-even calculations |
+| Database | Neon PostgreSQL | DBaaS / PaaS | Persistent scenario storage |
+| Version control | GitHub | SaaS | Source code management |
+| Deployment | Vercel | Public cloud | Frontend hosting and serverless execution |
 
-Deployment model: **public cloud** (Vercel and Neon are shared, multi-tenant services).
-Storage: no object storage is needed. Scenarios are small JSON documents stored as rows in Postgres.
+**Deployment model:** Public cloud. Vercel and Neon provide managed, shared cloud infrastructure.
 
-How the code is organised:
-- `shared/` holds all calculations as pure functions (no network, no database). The API and tests both use it.
-- `api/` holds thin serverless functions that validate input and call `shared/`.
-- `src/` is the React UI. It calls the API; it does not do its own pricing.
+### Code organisation
 
-The app is stateless: nothing important lives in server memory or on disk. A restart or redeploy loses no data.
+- `shared/` — Pure JavaScript calculation modules used by the API and tests.
+- `api/` — Serverless API endpoints for health checks, estimates and scenario management.
+- `src/` — React frontend, pages and UI components.
+- `db/` — Database schema.
+- `tests/` — Automated tests.
+- `docs/` — Architecture diagram and source.
 
-## 4. Proof of zero cost
+The calculation engine is shared application code, not a separately deployed microservice.
 
-Free-tier services used: Vercel Hobby, Neon Free, GitHub (public repository).
-No credit or debit card was entered anywhere and no paid plan was started.
+The application keeps persistent scenario data in PostgreSQL rather than relying on server memory or local server files.
 
-## 5. Scaling to 800 users
+## 5. Proof of Zero Cost
 
-If all 800 students open the app at once:
-- **Static frontend:** served from Vercel's CDN, so this is easy.
-- **Serverless functions:** Vercel starts more function instances automatically as requests arrive. `POST /api/estimate` is pure CPU math with no database call, so it is cheap.
-- **What fails first: the database.** Neon Free scales to zero after 5 minutes idle (the first query is slower) and has a small compute allowance. Saving and opening scenarios is the part that would slow down or hit connection limits first. The Neon serverless driver uses HTTP, so each function call does not hold a connection open, which helps.
-- **Other limits:** the Vercel Hobby plan has monthly caps on function calls and bandwidth; over the limit the project pauses (it is never billed).
-- **How elasticity handles it:** functions scale out automatically (that is the elasticity this app teaches). For the database, the fix would be a larger Neon compute with autoscaling and connection pooling, or caching `GET /api/scenarios/:id` responses.
+The project uses free-tier services:
 
-## 6. Setup and API
+| Service | Plan |
+|---|---|
+| Vercel | Hobby |
+| Neon PostgreSQL | Free |
+| GitHub | Public repository |
 
-Run locally:
+No paid cloud services or subscriptions are required for the deployed project.
+
+The application was developed and deployed using the available free-tier resources. No payment card or paid plan was used for the project.
+
+Free-tier usage is subject to provider limits and policies. The project does not depend on paid infrastructure.
+
+## 6. Scaling to 800 Users
+
+CloudWise uses a serverless architecture designed to support changing request volumes.
+
+If 800 students access the application around the same time:
+
+- **Frontend:** Static assets are served through Vercel's CDN, reducing the need for individual application-server requests.
+- **Backend:** Vercel Serverless Functions can scale execution instances in response to incoming requests.
+- **Estimation API:** Workload estimation is primarily calculation-based and does not require a database operation for every estimate.
+- **Database:** Scenario saving and retrieval depend on Neon Free compute and connection limits. These operations may become the bottleneck under high concurrent usage.
+- **Database connection handling:** The Neon serverless driver uses HTTP-based connections, avoiding the need to maintain long-lived database connections in each function.
+- **Hosting limits:** Vercel Hobby and Neon Free have usage and resource limits. Exceeding those limits can affect availability or performance.
+
+### Possible improvements for higher traffic
+
+- Use a higher-capacity database compute configuration.
+- Introduce connection pooling where appropriate.
+- Cache frequently accessed scenario responses.
+- Monitor function execution, database usage and request volume.
+
+The architecture supports horizontal scaling through serverless functions, but an 800-user load test has not been performed. Actual throughput depends on provider concurrency, execution and database limits.
+
+## 7. Local Setup
+
+### Requirements
+
+- Node.js and npm
+- Git
+- A Neon PostgreSQL database for scenario persistence
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/yashika-0/cloudwise-project.git
+cd cloudwise-project
+```
+
+Install dependencies:
 
 ```bash
 npm install
-npm test                 # calculation, API and persistence tests
-npm run lint
-npm run build
-npx vercel dev           # runs the frontend AND /api locally (free Vercel login, no card)
 ```
 
-`npm run dev` starts only the Vite frontend, so `/api` calls will not work there. Use `vercel dev`.
+Configure the environment variable using `.env.example` as a reference.
 
-Environment variables (names only, see `.env.example`):
-
-| Name | Purpose |
+| Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Neon Postgres connection string. Set it in Vercel project settings. Never commit it. |
+| `DATABASE_URL` | Neon PostgreSQL connection string |
 
-The table is created automatically. `db/schema.sql` has the same statement if you prefer to run it yourself in the Neon SQL editor.
+Never commit database credentials or other secrets to GitHub.
+
+The database schema is available in `db/schema.sql`. The deployed application uses the configured Neon database.
+
+### Run locally
+
+```bash
+npm run dev
+```
+
+The Vite development server runs the frontend locally. The development proxy forwards API requests to the deployed CloudWise backend.
+
+For a local frontend build:
+
+```bash
+npm run build
+```
+
+### Run checks
+
+```bash
+npm test
+npm run lint
+npm run build
+npm audit
+```
+
+## 8. REST API Documentation
 
 ### API endpoints
 
-| Method and path | Purpose |
-|---|---|
-| `GET /health` | `{ "roll_no": "2500321540226", "problem": 2, "commit": "a1b2c3d" }`. No database. |
-| `POST /api/estimate` | Workload JSON in, full cost breakdown out. |
-| `POST /api/scenarios` | Save `{ "name": "...", "workload": {...} }`. Returns `{ id, name, url: "/scenario/<id>" }`. |
-| `GET /api/scenarios` | The 50 most recent saved scenarios (id, name, createdAt). |
-| `GET /api/scenarios/:id` | One saved scenario with its freshly computed estimate. |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Application health check |
+| POST | `/api/estimate` | Calculate workload estimates |
+| POST | `/api/scenarios` | Save a workload scenario |
+| GET | `/api/scenarios` | Retrieve recent saved scenarios |
+| GET | `/api/scenarios/:id` | Retrieve a specific scenario and its estimate |
 
-#### `POST /api/estimate`
+### Health endpoint
 
-Request (send either `traffic` or `template`; if both, `traffic` is used):
+`GET /health`
+
+Returns deployment and project information, including the roll number, problem number and commit identifier.
+
+### Estimate endpoint
+
+`POST /api/estimate`
+
+Accepts workload details in JSON and returns the calculated cost comparison, recommendations and elasticity results.
+
+Example request:
 
 ```json
 {
   "users": 500,
   "template": "erp",
-  "traffic": [5, 3, 2, 2, 2, 5, 20, 60, 140, 210, 240, 230, 170, 200, 230, 220, 150, 80, 40, 25, 15, 10, 8, 6],
   "storageGb": 100,
   "dataOutGb": 50,
   "osControl": false,
@@ -104,72 +225,116 @@ Request (send either `traffic` or `template`; if both, `traffic` is used):
 }
 ```
 
-| Field | Rules |
-|---|---|
-| `users` | whole number, 1 to 1,000,000 |
-| `traffic` | exactly 24 numbers (requests per second, hour 0 first), each 0 to 1,000,000 |
-| `template` | `"erp"` or `"food"` (used when `traffic` is missing) |
-| `storageGb`, `dataOutGb` | numbers, 0 to 1,000,000 |
-| `osControl`, `campusData` | `true` or `false` (default `false`) |
-
-Response (shortened):
+A custom 24-hour traffic array can be provided instead of a predefined template:
 
 ```json
 {
-  "workload": { "...": "the cleaned input" },
-  "peakRps": 240,
-  "options": {
-    "onDemandIaas": { "name": "On-demand IaaS", "compute": 5040, "storage": 200, "transfer": 250, "total": 5490, "detail": "..." },
-    "reservedIaas": { "...": "same fields" },
-    "paas":         { "...": "same fields" },
-    "saas":         { "...": "same fields" },
-    "onPremise":    { "...": "same fields" }
-  },
-  "cheapestOption": "onDemandIaas",
-  "recommendation": {
-    "serviceModel": "PaaS", "deploymentModel": "Public",
-    "serviceReasons": ["..."], "deploymentReasons": ["..."]
-  },
-  "elasticity": {
-    "vmSize": "Small (2 vCPU, 4 GB)", "peakInstances": 4,
-    "wastePercent": 52.08, "monthlySavings": 6480, "breachHours": [8, 9, 10, 14],
-    "hours": [{ "hour": 0, "rps": 5, "needed": 1, "provisioned": 1, "fixed": 4, "breach": false }]
-  }
+  "users": 500,
+  "traffic": [
+    5, 3, 2, 2, 2, 5,
+    20, 60, 140, 210, 240, 230,
+    170, 200, 230, 220, 150, 80,
+    40, 25, 15, 10, 8, 6
+  ],
+  "storageGb": 100,
+  "dataOutGb": 50,
+  "osControl": false,
+  "campusData": false
 }
 ```
 
-Errors return a JSON body with a clear message, for example status `400`:
-`{ "error": "Invalid workload.", "details": ["users must be a whole number between 1 and 1000000."] }`.
-`405` means the wrong HTTP method; `404` means the scenario id does not exist; `500` means a database problem.
+If both `traffic` and `template` are provided, the custom traffic array takes precedence.
 
-Try it:
+### Input validation
+
+| Field | Validation |
+|---|---|
+| `users` | Whole number from 1 to 1,000,000 |
+| `traffic` | Exactly 24 numeric values, each from 0 to 1,000,000 |
+| `template` | `erp` or `food` |
+| `storageGb` | Number from 0 to 1,000,000 |
+| `dataOutGb` | Number from 0 to 1,000,000 |
+| `osControl` | Boolean |
+| `campusData` | Boolean |
+
+### Response
+
+The estimate response includes:
+
+- Cleaned workload information and peak traffic.
+- Cost breakdown for all five pricing models.
+- Cheapest available option.
+- Service and deployment model recommendations with reasons.
+- Elasticity simulation, instance requirements, savings and SLA breach information.
+- Break-even analysis results.
+
+The response is generated using the shared calculation modules.
+
+### Example API request using cURL
 
 ```bash
-curl -X POST https://YOUR-APP.vercel.app/api/estimate \
+curl -X POST https://cloudwise-project.vercel.app/api/estimate \
   -H "Content-Type: application/json" \
   -d '{"users":500,"template":"erp","storageGb":100,"dataOutGb":50}'
 ```
 
-### Smoke test against the real Neon database (after deploying)
+### Scenario API
 
-```bash
-BASE=https://YOUR-APP.vercel.app
-curl -s -X POST $BASE/api/scenarios -H "Content-Type: application/json" \
-  -d '{"name":"smoke test","workload":{"users":50,"template":"food","storageGb":10,"dataOutGb":5}}'
-# -> {"id":"abc12345", "url":"/scenario/abc12345", ...}
-curl -s $BASE/api/scenarios/abc12345      # use the id returned above
+Save a scenario:
+
+`POST /api/scenarios`
+
+Example request:
+
+```json
+{
+  "name": "ERP workload",
+  "workload": {
+    "users": 500,
+    "template": "erp",
+    "storageGb": 100,
+    "dataOutGb": 50
+  }
+}
 ```
 
-## 7. Important links
+The API returns a scenario identifier and URL.
 
-- Live demo: https://cloudwise-project.vercel.app/
-- Health check: https://cloudwise-project.vercel.app/health
-- GitHub repository: https://github.com/yashika-0/cloudwise-project
-- Demo video: _add the unlisted YouTube or Drive link here_
+Retrieve recent scenarios:
 
-## 8. Declaration
+`GET /api/scenarios`
 
-This is my own individual work, done within the 48 hours, and I can explain every part.
+Retrieve a specific scenario:
 
-AI tools used: Claude (Anthropic) was used to help plan and write code, tests and documentation. ChatGPT was used for assistance. I reviewed the code and can explain it.
+`GET /api/scenarios/:id`
 
+The application retrieves the saved workload and calculates its estimate.
+
+### Error responses
+
+The API returns JSON error messages with appropriate HTTP status codes.
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid input |
+| 404 | Scenario not found |
+| 405 | Unsupported HTTP method |
+| 500 | Server or database error |
+
+## 9. Important Links
+
+- **Live application:** https://cloudwise-project.vercel.app/
+- **Health check:** https://cloudwise-project.vercel.app/health
+- **GitHub repository:** https://github.com/yashika-0/cloudwise-project
+- **Demo video:** Add the unlisted YouTube or Google Drive link here.
+
+## 10. Declaration and AI Usage
+
+This is my individual project developed for Cloud Hackathon 2026. I reviewed the implementation and can explain the architecture, calculations, code and design decisions.
+
+**AI tools used:**
+
+- Claude (Anthropic) — Assistance with planning, implementation, debugging, tests and documentation.
+- ChatGPT (OpenAI) — Assistance with technical explanations, debugging, project review and documentation.
+
+AI tools were used as development assistants. The project was reviewed and tested before submission.
