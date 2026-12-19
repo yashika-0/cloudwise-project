@@ -171,5 +171,5 @@ curl -s $BASE/api/scenarios/abc12345      # use the id returned above
 
 This is my own individual work, done within the 48 hours, and I can explain every part.
 
-AI tools used: Claude (Anthropic) was used to help plan and write code, tests and documentation. I reviewed the code and can explain it.
+AI tools used: Claude (Anthropic) was used to help plan and write code, tests and documentation. ChatGPT was used for assistance. I reviewed the code and can explain it.
 
