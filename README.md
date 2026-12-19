@@ -23,7 +23,7 @@ Every rule and assumption is also written on the app's **How we decide** page.
 
 ## 3. Technical architecture
 
-Diagram: `docs/architecture.png` (to be added).
+![CloudWise Architecture](docs/architecture.png)
 
 | Layer | Where it runs | Service model | Why |
 |---|---|---|---|

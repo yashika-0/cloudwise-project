@@ -1,0 +1,70 @@
+
+flowchart LR
+    USER["User / Browser"]
+
+    subgraph VERCEL["Vercel Platform"]
+        direction TB
+
+        subgraph FRONTEND["Frontend"]
+            direction TB
+            UI["React 19 + Vite"]
+            FORM["Workload Input"]
+            DASH["Results Dashboard"]
+            UI --> FORM
+            UI --> DASH
+        end
+
+        subgraph BACKEND["Backend — Serverless Functions"]
+            direction TB
+            API["POST /api/estimate"]
+            HEALTH["GET /api/health"]
+            SCENARIOS["Scenario API<br/>Save / Load"]
+        end
+    end
+
+    subgraph SHARED["Shared JavaScript Calculation Modules"]
+        direction TB
+        VALIDATE["Input Validation"]
+        ESTIMATE["Estimation Engine"]
+        PRICING["Pricing Engine"]
+        SCALE["Elasticity / Scaling"]
+        RECOMMEND["Recommendation Engine"]
+        BREAK["Break-even Analysis"]
+
+        VALIDATE --> ESTIMATE
+        ESTIMATE --> PRICING
+        ESTIMATE --> SCALE
+        ESTIMATE --> RECOMMEND
+        ESTIMATE --> BREAK
+    end
+
+    subgraph DATABASE["Neon PostgreSQL — AWS Singapore"]
+        DB[("Saved Scenarios")]
+    end
+
+    USER --> UI
+    FORM -->|"Workload JSON"| API
+    API --> VALIDATE
+    PRICING -->|"Cost breakdown"| API
+    SCALE -->|"Scaling results"| API
+    RECOMMEND -->|"Recommendations"| API
+    BREAK -->|"Break-even results"| API
+    API -->|"Estimate response"| DASH
+
+    UI -->|"Save / Retrieve scenarios"| SCENARIOS
+    SCENARIOS <-->|"SQL queries"| DB
+
+    HEALTH -->|"Health status"| USER
+
+    NOTE["Shared modules are application code,<br/>not separately deployed services."]
+    SHARED -.- NOTE
+
+    classDef frontend fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef backend fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef engine fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef database fill:#f3e8ff,stroke:#9333ea,color:#581c87
+
+    class UI,FORM,DASH frontend
+    class API,HEALTH,SCENARIOS backend
+    class VALIDATE,ESTIMATE,PRICING,SCALE,RECOMMEND,BREAK engine
+    class DB database
