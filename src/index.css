@@ -56,6 +56,8 @@ button, a.button { font: inherit; padding: 9px 16px; border-radius: 6px; border:
 button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 button:disabled { opacity: 0.6; cursor: wait; }
 .card > button.primary { align-self: flex-start; }
+.export-bar { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.export-bar button { display: inline-flex; align-items: center; gap: 6px; }
 
 .error { display: flex; gap: 10px; background: var(--bad-bg); color: var(--bad); border: 1px solid #fecaca; border-radius: 8px; padding: 12px; }
 .error ul { margin: 4px 0 0; padding-left: 18px; }

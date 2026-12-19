@@ -1,6 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { hourLabel, inr } from '../lib/format.js'
 import BreakEven from './BreakEven.jsx'
+import ExportPdfButton from './ExportPdfButton.jsx'
 
 function Recommendation({ rec }) {
   return (
@@ -135,6 +136,7 @@ function Elasticity({ el }) {
 export default function Results({ estimate }) {
   return (
     <>
+      <ExportPdfButton estimate={estimate} />
       <Recommendation rec={estimate.recommendation} />
       <CostTable estimate={estimate} />
       <BreakEven breakEven={estimate.breakEven} />
